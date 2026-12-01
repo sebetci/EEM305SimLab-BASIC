@@ -1,0 +1,215 @@
+/**
+ * @file        core/style.css
+ * @summary     8051 Çekirdek Simülatörü'nün görünümü: ekranı dolduran üç sütunlu tek sayfa.
+ * @description Sayfa tam ekran yüksekliğindedir (100vh). Her sütundaki kartların yükseklikleri sabit oranlıdır
+ *              (.pSrc, .pRam … flex değerleri); içerik sığmazsa kartın .body bölümünde kaydırma çubuğu çıkar.
+ *              1100 px'ten dar ekranlarda sütunlar alt alta dizilir ve kartlar sabit yükseklikte kalır.
+ * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
+ * @copyright   2026 Sercan Sebetçi
+ * @license     MIT
+ * @version     1.4.0 (2026-12-01)
+ */
+
+/* === GENEL KULLANIM === */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; color: #1e293b; background: #f1f5f9; }
+code, textarea, .mono, table.mem, #listing, #regs td, #decode, #log { font-family: Consolas, "Cascadia Mono", monospace; }
+h1 { margin: 0; font-size: 20px; white-space: nowrap; }
+h1 small, h2 small { font-weight: 400; color: #64748b; font-size: 12px; margin-left: 8px; }
+h2 { margin: 0 0 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+
+/* === ÜST ŞERİT ===
+   İki satır: başlık + süreler; altında komut şeridi. Şeritteki her öğe (aşama düğmeleri, araç düğmeleri, mod seçimi,
+   Çalıştır, ölçek) aynı yüksekliktedir (--tileH) ve aynı köşe yarıçapını kullanır. */
+:root { --tileH: 46px; --radius: 8px; --line: #cbd5e1; --ink: #0f172a; --muted: #64748b; --accent: #2563eb; --okc: #15803d; }
+header { flex: none; background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px 14px; }
+button { font: inherit; padding: 7px 14px; border: 1px solid #94a3b8; border-radius: var(--radius); background: #fff; cursor: pointer; color: inherit; }
+button:disabled { opacity: .4; cursor: default; }
+button:not(:disabled):hover { background: #eff6ff; }
+
+.flow { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.flow > * { flex: none; }
+.flow button, .flow select, .flow .seg { height: var(--tileH); }
+.stage button { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 0 9px; min-width: 0;
+  border-color: var(--line); white-space: nowrap; text-align: left; }
+.stage button b { font-size: 13.5px; font-weight: 600; line-height: 1.1; }
+.stage button small { font: 11px Consolas, "Cascadia Mono", monospace; color: var(--muted); line-height: 1.1; }
+.stage.next button { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 1px 4px rgba(37, 99, 235, .35); }
+.stage.next button small { color: #dbeafe; }
+.stage.done button { background: #f0fdf4; border-color: #86efac; }
+.stage.done button b::after { content: " ✓"; color: var(--okc); }
+.arrow { width: 10px; text-align: center; color: #94a3b8; font-size: 18px; line-height: 1; }
+
+/* Getir – Çöz – Yürüt döngüsü: çerçeve outline ile çizilir (yüksekliği değiştirmez); etiket üst kenarda */
+.cycle { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 6px; outline: 1.5px dashed #fdba74; outline-offset: 5px; border-radius: 10px; }
+.cycle::before { content: attr(data-note); position: absolute; left: 50%; top: -14px; transform: translateX(-50%); padding: 0 6px; background: #fff;
+  font: 10.5px Consolas, "Cascadia Mono", monospace; color: #c2410c; white-space: nowrap; }
+
+/* Araç düğmeleri (Tam Adım, Geri, Başa Dön): tek satır, aynı yükseklik */
+.flow .tool { padding: 0 11px; border-color: var(--line); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.sep { width: 1px; height: 30px; background: var(--line); margin: 0 6px; }
+#bResetAll { color: #b91c1c; border-color: #fecaca; background: #fff5f5; }
+#bResetAll:hover { background: #fee2e2; }
+
+/* === SÜTUNLAR VE PANELLER === */
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.panel { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.panel h2 { flex: none; }
+.panel .body { flex: 1; min-height: 0; overflow: auto; }
+/* Kartların sütun içindeki sabit yükseklik oranları */
+.pSrc { flex: .9 1 0; } .pList { flex: 1.05 1 0; } .pOsc { flex: 1.1 1 0; }
+.pRam { flex: 1 1 0; } .pFlash { flex: .6 1 0; } .pPorts { flex: 1.7 1 0; }
+.pRegs { flex: 1.35 1 0; } .pDecode { flex: .8 1 0; } .pLog { flex: 1.15 1 0; }
+textarea { flex: 1; min-height: 0; width: 100%; font-size: 13px; line-height: 1.5; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; resize: none; tab-size: 8; }
+#errors { flex: none; max-height: 64px; overflow: auto; }
+@media (max-width: 1100px) {
+  body { height: auto; display: block; }
+  main { grid-template-columns: 1fr; }
+  .panel { height: 360px; flex: none; }
+}
+select { font: inherit; font-size: 12px; margin-left: auto; }
+#errors div { color: #b91c1c; font-size: 13px; margin-top: 4px; }
+#errors .ok { color: #15803d; }
+
+/* === TABLOLAR === */
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th { text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0; padding: 3px 6px; }
+td { border-bottom: 1px solid #f1f5f9; padding: 3px 6px; vertical-align: top; }
+#listing td.notes { color: #64748b; font-size: 11.5px; font-family: "Segoe UI", Arial, sans-serif; }
+#listing tr.cur td { background: #fef3c7; }
+#listing tr:first-child th { position: sticky; top: 0; background: #fff; z-index: 1; }
+#listing tr.pcRow td:first-child::before { content: "PC→ "; color: #7c3aed; font-weight: 700; }
+#symbols { margin-top: 6px; font-size: 12px; color: #475569; }
+#regs td.v { font-weight: 700; }
+#regs tr.chg td { background: #fef3c7; }
+#regs td.bits { color: #64748b; font-size: 11.5px; }
+
+/* === BELLEK IZGARALARI === */
+table.mem { font-size: 11.5px; table-layout: fixed; }
+table.mem th { text-align: center; padding: 1px; font-weight: 400; }
+table.mem td { text-align: center; padding: 2px 0; border: 1px solid #f1f5f9; }
+table.mem td.empty { color: #cbd5e1; }
+table.mem td.ir { background: #dbeafe; font-weight: 700; }
+table.mem td.pc { outline: 2px solid #7c3aed; outline-offset: -2px; }
+table.mem td.rn { background: #f1f5f9; }
+table.mem td.sp { outline: 2px solid #2563eb; outline-offset: -2px; }
+table.mem td.chg { background: #fde68a; font-weight: 700; }
+.key { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 11px; }
+.pcK { outline: 2px solid #7c3aed; } .irK { background: #dbeafe; } .rK { background: #f1f5f9; } .spK { outline: 2px solid #2563eb; } .chK { background: #fde68a; }
+
+/* === KOMUT ÇÖZÜMÜ VE AÇIKLAMA === */
+#decode .irBytes { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+#decode .byte { border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 8px; min-width: 92px; }
+#decode .byte b { font-size: 18px; display: block; }
+#decode .byte small { color: #64748b; display: block; }
+#decode .fmt { font-size: 15px; font-weight: 700; color: #c2410c; }
+#decode .muted, .muted { color: #94a3b8; font-family: "Segoe UI", Arial, sans-serif; }
+#log { margin: 0; padding-left: 22px; line-height: 1.7; font-size: 13px; }
+#logTitle code { color: #c2410c; font-size: 13px; }
+.halt { color: #15803d; font-weight: 700; }
+.err { color: #b91c1c; font-weight: 700; }
+
+/* === MAKİNE ÇEVRİMİ === */
+.mc { display: inline-block; min-width: 38px; text-align: center; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 700; background: #f1f5f9; color: #475569; white-space: nowrap; }
+.mc.mc2 { background: #ffedd5; color: #c2410c; }
+.mc.mc4 { background: #fee2e2; color: #b91c1c; }
+.rmwTag { font-size: 11px; padding: 0 5px; border-radius: 4px; background: #ede9fe; color: #6d28d9; }
+
+/* === PORTLAR (BİT DÜZEYİNDE) === */
+table.port { table-layout: fixed; margin-bottom: 10px; font-family: Consolas, "Cascadia Mono", monospace; }
+table.port th { text-align: center; font-weight: 600; padding: 2px; }
+table.port th:first-child { text-align: left; width: 78px; font-family: "Segoe UI", Arial, sans-serif; }
+table.port th:last-child, table.port td:last-child { width: 46px; color: #64748b; }
+table.port td { text-align: center; border: 1px solid #f1f5f9; padding: 3px 0; }
+table.port td.chg { background: #fde68a; font-weight: 700; }
+table.port td.hi { color: #15803d; font-weight: 700; }
+table.port td.lo { color: #94a3b8; }
+table.port td.in { padding: 2px 1px; }
+table.port button.sw { width: 100%; max-width: 34px; padding: 1px 0; border-radius: 10px; border: 1px solid #1d4ed8; font: 700 11px Consolas, monospace; cursor: pointer; }
+table.port button.sw.on { background: #1d4ed8; color: #fff; }
+table.port button.sw.off { background: #fff; color: #1d4ed8; }
+table.port button.sw:hover { outline: 2px solid #93c5fd; }
+table.port td.locked { color: #cbd5e1; background: #f8fafc; }
+table.port td.masked { outline: 2px solid #dc2626; outline-offset: -2px; }
+table.port td.role { font-size: 11px; color: #64748b; }
+table.port td.role.out { color: #c2410c; }
+table.port td.role.in { color: #1d4ed8; }
+table.port td.role.io { color: #7c3aed; }
+.portNote { font-size: 11.5px; color: #64748b; line-height: 1.5; }
+
+/* === ÇALIŞTIRMA ÇUBUĞU (autorun.js) === */
+.runBar { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; }
+.seg button { border: 0; border-radius: 0; padding: 0 11px; height: 100%; font-size: 13.5px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--ink); color: #fff; }
+#bRun { min-width: 100px; padding: 0 12px; background: var(--okc); color: #fff; border-color: var(--okc); font-weight: 600; font-size: 14px; }
+#bRun:hover { background: #166534; }
+body.running #bRun { background: #c2410c; border-color: #c2410c; }
+body.running #bRun:hover { background: #9a3412; }
+#selScale { margin: 0; padding: 0 8px; font-size: 13px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--ink); max-width: 185px; }
+body.running .flow .stage button { opacity: .45; }
+/* Başlık satırı: süreler aynı yükseklikte "çip"ler */
+.top { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+#simTime { margin-left: auto; display: flex; gap: 8px; font-size: 12.5px; color: #475569; }
+#simTime > span { display: inline-block; line-height: 24px; padding: 0 10px; border: 1px solid #e2e8f0; border-radius: 13px; background: #f8fafc; white-space: nowrap; }
+#simTime .realT { color: var(--ink); }
+#simTime .realT.on { color: var(--okc); border-color: #bbf7d0; background: #f0fdf4; }
+/* Dar ekranda çalıştırma çubuğu kendi satırına iner (sağa yaslı) */
+@media (max-width: 1400px) {
+  .flow { flex-wrap: wrap; row-gap: 10px; }
+  .runBar { flex-basis: 100%; justify-content: flex-end; }
+  .sep { display: none; }
+}
+
+/* === KESME NOKTASI === */
+#listing td.bpCell { cursor: pointer; }
+#listing td.bpCell:hover { text-decoration: underline; }
+#listing tr.bp td.bpCell::before { content: "●"; color: #dc2626; margin-right: 3px; }
+
+/* === OSİLATÖR === */
+.oscCtl { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
+.oscCtl select, .oscCtl input { font: inherit; margin: 0; padding: 2px 4px; }
+.oscCtl input { width: 88px; }
+.presets { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.presets button { padding: 1px 6px; font-size: 11.5px; border-radius: 5px; }
+.presets button.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+table.oscTab th { width: 110px; color: #334155; }
+table.oscTab td { font-family: Consolas, monospace; }
+.warn { background: #fee2e2; color: #b91c1c; border-radius: 6px; padding: 4px 8px; font-size: 12px; margin-bottom: 6px; }
+.oscSvg { width: 100%; max-height: 130px; margin-top: 6px; }
+/* Canlı sinyal grafiği (scope.js): otomatik modda Osilatör kartı büyür */
+#scope { display: block; width: 100%; margin-top: 6px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fcfdff; }
+#scopeInfo { font-size: 11.5px; color: #64748b; margin-top: 4px; line-height: 1.5; }
+#scopeInfo .pwm { color: #15803d; }
+body.autoMode .pOsc { flex: 1.5 1 0; }
+body.autoMode .pSrc { flex: .6 1 0; }
+.pOsc .body { display: flex; flex-direction: column; }
+#scopeWrap { order: -1; margin-bottom: 6px; }   /* grafik kartın en üstünde: kaydırmadan görünür */
+.oscSvg .lb { font: 600 10px "Segoe UI", Arial, sans-serif; fill: #475569; }
+.oscSvg .st { font: 8px Consolas, monospace; fill: #94a3b8; text-anchor: middle; }
+.oscSvg .ct { font: 700 10px Consolas, monospace; fill: #1e293b; text-anchor: middle; }
+.oscSvg .sig { fill: none; stroke-width: 1.6; }
+.oscSvg .sig.in { stroke: #1d4ed8; }
+.oscSvg .sig.out { stroke: #c2410c; }
+.oscSvg .cyc0 { fill: #e0f2fe; stroke: #7dd3fc; }
+.oscSvg .cyc1 { fill: #fef3c7; stroke: #fcd34d; }
+
+/* === SEKMELER (Portlar / Timer'lar / Kesmeler) === */
+.tabs { display: inline-flex; gap: 2px; }
+.tabs button { padding: 3px 10px; font-size: 13px; font-weight: 600; border-radius: 6px 6px 0 0; border-bottom: 0; }
+.tabs button.on { background: #1e293b; color: #fff; border-color: #1e293b; }
+table.bitTab { table-layout: fixed; font-family: Consolas, monospace; margin-bottom: 4px; }
+table.bitTab th { width: 70px; }
+table.bitTab td { text-align: center; border: 1px solid #f1f5f9; font-size: 12px; line-height: 1.2; }
+table.bitTab td small { font-size: 9.5px; color: #64748b; }
+table.bitTab td.hi { color: #15803d; font-weight: 700; } table.bitTab td.lo { color: #94a3b8; }
+.tCard { border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px; margin-top: 6px; font-size: 12.5px; line-height: 1.6; font-family: Consolas, monospace; }
+.tCard.run { border-color: #16a34a; background: #f0fdf4; }
+.small { font-size: 12.5px; margin-bottom: 4px; }
+.ok { color: #15803d; } .bad { color: #b91c1c; }
+table.irqTab td.hi { color: #15803d; font-weight: 700; } table.irqTab td.lo { color: #94a3b8; }
+table.irqTab tr.pend td { background: #fee2e2; }
+button.trig { padding: 1px 8px; font-size: 11.5px; border-color: #c2410c; color: #c2410c; }
