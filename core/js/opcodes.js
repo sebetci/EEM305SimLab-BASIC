@@ -22,7 +22,7 @@
  * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
  * @copyright   2026 Sercan Sebetçi
  * @license     MIT
- * @version     1.2.0 (2026-11-25)
+ * @version     1.4.0 (2026-12-01)
  */
 
 /**
@@ -75,7 +75,7 @@ function push(c, v) {
  */
 function pop(c) {
   const sp = c.sfr[0x81], v = readDirect(c, sp);
-  c.log.push("RAM[" + hex2(sp) + "h] okunur (stack tepesi) = " + hex2(v) + "h");
+  c.log.push("RAM[" + hex2(sp) + T("h] is read (top of stack) = ", "h] okunur (stack tepesi) = ") + hex2(v) + "h");
   writeDirect(c, 0x81, (sp - 1) & 0xFF);
   return v;
 }
@@ -89,7 +89,7 @@ function pop(c) {
 function jumpTo(c, t) {
   c.pc = t & 0xFFFF;
   c.changed.pc = true;
-  c.log.push("PC ← " + hex4(c.pc) + "h (atlama)");
+  c.log.push("PC ← " + hex4(c.pc) + T("h (jump)", "h (atlama)"));
 }
 
 /**
@@ -129,7 +129,7 @@ function subbA(c, v) {
  * @returns {void}
  */
 function jumpIf(c, cond, target) {
-  c.log.push("Koşul " + (cond ? "DOĞRU → atlanır" : "YANLIŞ → atlanmaz, sıradaki komuta geçilir"));
+  c.log.push(cond ? T("Condition TRUE → jump", "Koşul DOĞRU → atlanır") : T("Condition FALSE → no jump, next instruction", "Koşul YANLIŞ → atlanmaz, sıradaki komuta geçilir"));
   if (cond) jumpTo(c, target);
 }
 
@@ -208,9 +208,9 @@ const FORMATS = [
   ["JNB bit,rel",    0x30, 2, 4, (c, o) => jumpIf(c, readBit(c, o.bit) === 0, o.rel)],
   ["DJNZ Rn,rel",    0xD8, 2, 3, (c, o) => { const a = rAddr(c, o.n); writeDirect(c, a, readDirect(c, a) - 1); jumpIf(c, readDirect(c, a) !== 0, o.rel); }],
   ["CJNE A,#data,rel", 0xB4, 2, 4, (c, o) => { setFlag(c, 7, getA(c) < o.data); jumpIf(c, getA(c) !== o.data, o.rel); }],
-  ["LCALL addr16",   0x12, 2, 4, (c, o) => { c.log.push("Dönüş adresi = " + hex4(c.pc) + "h (PC, getirme sırasında zaten sıradaki komutu gösteriyor)"); push(c, c.pc & 0xFF); push(c, c.pc >> 8); jumpTo(c, o.addr16); }],
-  ["RETI",           0x32, 2, 4, c => { const hi = pop(c), lo = pop(c); c.log.push("Kesmeden dönüş: PC = PCH:PCL = " + hex2(hi) + hex2(lo) + "h"); jumpTo(c, (hi << 8) | lo); const l = c.isr.pop(); c.log.push(l === undefined ? "Çalışan kesme yoktu; RETI bir RET gibi davrandı" : "Öncelik seviyesi serbest bırakıldı (" + (l ? "yüksek" : "düşük") + ")"); }],
-  ["RET",            0x22, 2, 4, c => { const hi = pop(c), lo = pop(c); c.log.push("Dönüş adresi = PCH:PCL = " + hex2(hi) + hex2(lo) + "h"); jumpTo(c, (hi << 8) | lo); }],
+  ["LCALL addr16",   0x12, 2, 4, (c, o) => { c.log.push(T("Return address = " + hex4(c.pc) + "h (PC already points to the next instruction after the fetch)", "Dönüş adresi = " + hex4(c.pc) + "h (PC, getirme sırasında zaten sıradaki komutu gösteriyor)")); push(c, c.pc & 0xFF); push(c, c.pc >> 8); jumpTo(c, o.addr16); }],
+  ["RETI",           0x32, 2, 4, c => { const hi = pop(c), lo = pop(c); c.log.push(T("Return from interrupt: PC = PCH:PCL = ", "Kesmeden dönüş: PC = PCH:PCL = ") + hex2(hi) + hex2(lo) + "h"); jumpTo(c, (hi << 8) | lo); const l = c.isr.pop(); c.log.push(l === undefined ? T("No interrupt was in service; RETI acted like RET", "Çalışan kesme yoktu; RETI bir RET gibi davrandı") : T("Priority level released (" + (l ? "high" : "low") + ")", "Öncelik seviyesi serbest bırakıldı (" + (l ? "yüksek" : "düşük") + ")")); }],
+  ["RET",            0x22, 2, 4, c => { const hi = pop(c), lo = pop(c); c.log.push(T("Return address = PCH:PCL = ", "Dönüş adresi = PCH:PCL = ") + hex2(hi) + hex2(lo) + "h"); jumpTo(c, (hi << 8) | lo); }],
   ["NOP",            0x00, 1, 1, () => {}]   // hiçbir şey yapmaz
 ];
 

@@ -13,7 +13,7 @@
  * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
  * @copyright   2026 Sercan Sebetçi
  * @license     MIT
- * @version     1.3.0 (2026-12-01)
+ * @version     1.4.0 (2026-12-01)
  */
 
 // === Osilatör ===
@@ -34,16 +34,16 @@ function renderOsc() {
   const c = app.cpu, k = core(), e = lastEntry(), n = e ? instrCycles(e) : 1;
   const over = clock.mhz > k.maxMHz;
   const row = (a, b, note) => "<tr><th>" + a + "</th><td>" + b + "</td><td class=\"muted\">" + (note || "") + "</td></tr>";
-  let h = '<div class="oscCtl"><label>Çekirdek <select id="selCore">' + Object.keys(CORES).map(id => '<option value="' + id + '"' + (id === clock.core ? " selected" : "") + ">" + CORES[id].name + "</option>").join("") + "</select></label>" +
-    '<label>Kristal <input id="inMhz" type="number" min="0.032" max="40" step="0.0001" value="' + clock.mhz + '"> MHz</label>' +
-    '<span class="presets">' + XTAL_PRESETS.map(f => '<button class="pre' + (f === clock.mhz ? " on" : "") + '" data-mhz="' + f + '">' + f.toLocaleString("tr-TR") + "</button>").join("") + "</span></div>";
-  if (over) h += '<div class="warn">' + clock.mhz + " MHz, " + k.name + " için en yüksek değeri (" + k.maxMHz + " MHz) aşıyor; gerçek devrede çalışmaz.</div>";
+  let h = '<div class="oscCtl"><label>' + T("Core", "Çekirdek") + ' <select id="selCore">' + Object.keys(CORES).map(id => '<option value="' + id + '"' + (id === clock.core ? " selected" : "") + ">" + CORES[id].name + "</option>").join("") + "</select></label>" +
+    '<label>' + T("Crystal", "Kristal") + ' <input id="inMhz" type="number" min="0.032" max="40" step="0.0001" value="' + clock.mhz + '"> MHz</label>' +
+    '<span class="presets">' + XTAL_PRESETS.map(f => '<button class="pre' + (f === clock.mhz ? " on" : "") + '" data-mhz="' + f + '">' + f.toLocaleString(LOCALE) + "</button>").join("") + "</span></div>";
+  if (over) h += '<div class="warn">' + T(clock.mhz + " MHz exceeds the maximum of " + k.name + " (" + k.maxMHz + " MHz); a real circuit would not run.", clock.mhz + " MHz, " + k.name + " için en yüksek değeri (" + k.maxMHz + " MHz) aşıyor; gerçek devrede çalışmaz.") + "</div>";
   h += '<table class="oscTab">' +
-    row("Saat periyodu", fmtTime(clockPeriodUs()), "T = 1 / f = 1 / " + clock.mhz + " MHz") +
-    row("1 cycle", fmtTime(cycleUs()), k.clocksPerCycle + " saat periyodu" + (k.clocksPerCycle > 1 ? " (6 durum × 2 faz)" : " (tek çevrimli çekirdek)")) +
-    row("En yüksek hız", (clock.mhz / k.clocksPerCycle).toLocaleString("tr-TR", { maximumFractionDigits: 3 }) + " MIPS", "1 cycle'lık komutlar art arda çalışırsa") +
-    row(e ? "Son komut" : "Komut", e ? e.fmt + " · " + n + " cycle = " + cycleTime(n) : "—", e ? n * k.clocksPerCycle + " saat periyodu" : "") +
-    row("Toplam", c.cycles + " cycle · " + fmtTime(c.timeUs), "reset'ten beri geçen simülasyon zamanı") + "</table>";
+    row(T("Clock period", "Saat periyodu"), fmtTime(clockPeriodUs()), "T = 1 / f = 1 / " + clock.mhz + " MHz") +
+    row("1 cycle", fmtTime(cycleUs()), k.clocksPerCycle + T(" clock period" + (k.clocksPerCycle > 1 ? "s (6 states × 2 phases)" : " (single-cycle core)"), " saat periyodu" + (k.clocksPerCycle > 1 ? " (6 durum × 2 faz)" : " (tek çevrimli çekirdek)"))) +
+    row(T("Peak speed", "En yüksek hız"), (clock.mhz / k.clocksPerCycle).toLocaleString(LOCALE, { maximumFractionDigits: 3 }) + " MIPS", T("if 1-cycle instructions run back to back", "1 cycle'lık komutlar art arda çalışırsa")) +
+    row(e ? T("Last instruction", "Son komut") : T("Instruction", "Komut"), e ? e.fmt + " · " + n + " cycle = " + cycleTime(n) : "—", e ? n * k.clocksPerCycle + T(" clock periods", " saat periyodu") : "") +
+    row(T("Total", "Toplam"), c.cycles + " cycle · " + fmtTime(c.timeUs), T("simulated time since reset", "reset'ten beri geçen simülasyon zamanı")) + "</table>";
   // Manuel modda son komutun zamanlama diyagramı; otomatik modda yerine canlı grafik çizilir (scope.js)
   if (app.mode !== "auto") h += oscDiagram(n, k);
   h += '<div class="portNote">' + k.note + "</div>";
@@ -79,10 +79,10 @@ function oscDiagram(n, k) {
     if (per === 12) for (let s = 0; s < 6 && j * 12 + s * 2 < clocks; s++) cyc += '<text x="' + (X0 + (j * 12 + s * 2 + 1) * dx) + '" y="' + (yC - 3) + '" class="st">S' + (s + 1) + "</text>";
   }
   const more = n * k.clocksPerCycle > clocks ? '<text x="' + (W - 6) + '" y="' + (yC + 13) + '" class="ct" text-anchor="end">…</text>' : "";
-  return '<svg class="oscSvg" viewBox="0 0 ' + W + ' 112" role="img" aria-label="Zamanlama diyagramı">' +
-    '<text x="4" y="' + (yX + 13) + '" class="lb">XTAL1 (giriş)</text><path d="' + xtal + '" class="sig in"/>' +
+  return '<svg class="oscSvg" viewBox="0 0 ' + W + ' 112" role="img" aria-label="' + T("Timing diagram", "Zamanlama diyagramı") + '">' +
+    '<text x="4" y="' + (yX + 13) + '" class="lb">XTAL1 ' + T("(in)", "(giriş)") + '</text><path d="' + xtal + '" class="sig in"/>' +
     '<text x="4" y="' + (yC + 13) + '" class="lb">Cycle</text>' + cyc + more +
-    '<text x="4" y="' + (yA + 13) + '" class="lb">ALE (çıkış)</text><path d="' + ale + '" class="sig out"/></svg>';
+    '<text x="4" y="' + (yA + 13) + '" class="lb">ALE ' + T("(out)", "(çıkış)") + '</text><path d="' + ale + '" class="sig out"/></svg>';
 }
 
 /**
@@ -108,16 +108,16 @@ function renderTimers() {
   const bitsRow = (name, addr, v, names) => '<tr><th>' + name + ' <small>' + hex2(addr) + 'h</small></th>' + names.map((nm, i) => '<td class="' + (v >> (7 - i) & 1 ? "hi" : "lo") + '" title="' + nm + '"><small>' + nm + "</small><br>" + (v >> (7 - i) & 1) + "</td>").join("") + "<td>" + hex2(v) + "h</td></tr>";
   let h = '<table class="bitTab">' + bitsRow("TMOD", 0x89, tm, ["GATE", "C/T", "M1", "M0", "GATE", "C/T", "M1", "M0"]) +
     bitsRow("TCON", 0x88, tc, ["TF1", "TR1", "TF0", "TR0", "IE1", "IT1", "IE0", "IT0"]) + "</table>";
-  h += '<div class="small muted">TMOD: üst 4 bit Timer 1, alt 4 bit Timer 0.</div>';
+  h += '<div class="small muted">' + T("TMOD: upper 4 bits Timer 1, lower 4 bits Timer 0.", "TMOD: üst 4 bit Timer 1, alt 4 bit Timer 0.") + '</div>';
   [0, 1].forEach(k => {
     const t = TIMERS[k], cfg = timerConfig(c, k), runs = timerRuns(c, k), left = countsToOverflow(c, k);
     const val = cfg.mode === 1 ? (c.sfr[t.th] << 8 | c.sfr[t.tl]) : cfg.mode === 0 ? (c.sfr[t.th] << 5 | (c.sfr[t.tl] & 0x1F)) : c.sfr[t.tl];
-    const src = cfg.ct ? "sayaç: T" + k + " (P3." + t.countPin + ") pinindeki 1→0 geçişleri" : "zamanlayıcı: her cycle +1";
-    h += '<div class="tCard' + (runs ? " run" : "") + '"><b>Timer ' + k + "</b> · mod " + cfg.mode + " (" + TIMER_MODE_TEXT[cfg.mode] + ") · " +
-      (runs ? '<span class="ok">çalışıyor</span>' : '<span class="muted">durdu</span>') + (cfg.gate ? " · GATE: INT" + k + " (P3." + t.intPin + ") 1 iken sayar" : "") +
-      "<br>TH" + k + " = " + hex2(c.sfr[t.th]) + "h · TL" + k + " = " + hex2(c.sfr[t.tl]) + "h · sayım = " + val + " · TF" + k + " = " + (tc >> t.tf & 1) +
-      '<br><span class="muted">' + src + (k === 1 && cfg.mode === 3 ? " · mod 3'te Timer 1 durur" : "") +
-      (!cfg.ct && cfg.mode !== 3 ? " · taşmaya " + left + " cycle = " + cycleTime(left) : cfg.mode !== 3 ? " · taşmaya " + left + " darbe" : "") + "</span></div>";
+    const src = cfg.ct ? T("counter: 1→0 transitions on T" + k + " (P3." + t.countPin + ")", "sayaç: T" + k + " (P3." + t.countPin + ") pinindeki 1→0 geçişleri") : T("timer: +1 every cycle", "zamanlayıcı: her cycle +1");
+    h += '<div class="tCard' + (runs ? " run" : "") + '"><b>Timer ' + k + "</b> · " + T("mode ", "mod ") + cfg.mode + " (" + TIMER_MODE_TEXT[cfg.mode] + ") · " +
+      (runs ? '<span class="ok">' + T("running", "çalışıyor") + '</span>' : '<span class="muted">' + T("stopped", "durdu") + '</span>') + (cfg.gate ? " · GATE: " + T("counts while INT" + k + " (P3." + t.intPin + ") is 1", "INT" + k + " (P3." + t.intPin + ") 1 iken sayar") : "") +
+      "<br>TH" + k + " = " + hex2(c.sfr[t.th]) + "h · TL" + k + " = " + hex2(c.sfr[t.tl]) + T("h · count = ", "h · sayım = ") + val + " · TF" + k + " = " + (tc >> t.tf & 1) +
+      '<br><span class="muted">' + src + (k === 1 && cfg.mode === 3 ? T(" · Timer 1 stops in mode 3", " · mod 3'te Timer 1 durur") : "") +
+      (!cfg.ct && cfg.mode !== 3 ? T(" · to overflow: ", " · taşmaya ") + left + " cycle = " + cycleTime(left) : cfg.mode !== 3 ? T(" · to overflow: " + left + " pulses", " · taşmaya " + left + " darbe") : "") + "</span></div>";
   });
   $("tabTimers").innerHTML = h;
 }
@@ -128,23 +128,26 @@ function renderTimers() {
 function renderIrqs() {
   const c = app.cpu, ea = c.sfr[0xA8] >> 7 & 1, pend = pendingIrq(c);
   let h = '<div class="small">EA (IE.7) = <b class="' + (ea ? "ok" : "bad") + '">' + ea + "</b> · " +
-    (c.isr.length ? "Çalışan kesme alt programı: " + c.isr.map(l => l ? "yüksek" : "düşük").join(" → ") : "Çalışan kesme yok") +
-    (pend ? ' · <b class="bad">Bekleyen: ' + pend.id + "</b> (sıradaki Getir yerine kesme yanıtı yapılır)" : "") + "</div>";
-  h += '<table class="irqTab"><tr><th>Kaynak</th><th>Vektör</th><th>Bayrak</th><th>İzin</th><th>Öncelik</th><th>Tetikle</th></tr>';
+    (c.isr.length ? T("Interrupt in service: ", "Çalışan kesme alt programı: ") + c.isr.map(l => l ? T("high", "yüksek") : T("low", "düşük")).join(" → ") : T("No interrupt in service", "Çalışan kesme yok")) +
+    (pend ? ' · <b class="bad">' + T("Pending: ", "Bekleyen: ") + pend.id + "</b>" + T(" (the next Fetch is replaced by the interrupt response)", " (sıradaki Getir yerine kesme yanıtı yapılır)") : "") + "</div>";
+  h += '<table class="irqTab"><tr><th>' + [T("Source", "Kaynak"), T("Vector", "Vektör"), T("Flag", "Bayrak"), T("Enable", "İzin"), T("Priority", "Öncelik"), T("Trigger", "Tetikle")].join("</th><th>") + "</th></tr>";
   IRQ_SOURCES.forEach(s => {
     const st = irqState(c, s), ext = s.itBit !== null, edge = ext && (c.sfr[0x88] >> s.itBit & 1);
     const pin = ext ? (s.id === "IE0" ? 2 : 3) : null, pinV = ext ? pinLevel(c, 0xB0) >> pin & 1 : null;
     const btn = !ext ? '<button class="trig" data-irq="' + s.id + '">' + s.id + " ← 1</button>"
-      : edge ? '<button class="trig" data-irq="' + s.id + '">1→0→1 darbe</button>'
+      : edge ? '<button class="trig" data-irq="' + s.id + '">1→0→1 ' + T("pulse", "darbe") + '</button>'
       : '<button class="trig" data-irq="' + s.id + '">Pin ← ' + (pinV ? 0 : 1) + "</button>";
-    h += "<tr" + (pend === s ? ' class="pend"' : "") + "><td>" + s.id + ' <small class="muted">' + s.name + (ext ? " · " + (edge ? "kenar" : "seviye") + " · pin " + pinV : "") +
+    h += "<tr" + (pend === s ? ' class="pend"' : "") + "><td>" + s.id + ' <small class="muted">' + s.name + (ext ? " · " + (edge ? T("edge", "kenar") : T("level", "seviye")) + " · pin " + pinV : "") +
       "</small></td><td>" + hex4(s.vec) + 'h</td><td class="' + (st.flag ? "hi" : "lo") + '">' + st.flag + '</td><td class="' + (st.enabled ? "hi" : "lo") + '">' + st.enabled +
-      "</td><td>" + (st.high ? "yüksek" : "düşük") + "</td><td>" + btn + "</td></tr>";
+      "</td><td>" + (st.high ? T("high", "yüksek") : T("low", "düşük")) + "</td><td>" + btn + "</td></tr>";
   });
   h += "</table>";
-  h += '<div class="portNote">Bir kesme, bayrağı 1, EA ve kendi izin biti 1 ve önceliği çalışan kesmeden yüksekse kabul edilir; ' +
+  h += '<div class="portNote">' + T("An interrupt is accepted when its flag is 1, EA and its own enable bit are 1 and its priority is higher than the one in service; " +
+    "at the same level the order is IE0 > TF0 > IE1 > TF1. The interrupt response takes " + core().irqCycles + " cycles (" + core().name + "). " +
+    "An INT0/INT1 pulse is the same as setting the P3.2/P3.3 switch on the Ports tab to 0 and back to 1.",
+    "Bir kesme, bayrağı 1, EA ve kendi izin biti 1 ve önceliği çalışan kesmeden yüksekse kabul edilir; " +
     "aynı seviyede sıra IE0 > TF0 > IE1 > TF1'dir. Kesme yanıtı " + core().irqCycles + " cycle sürer (" + core().name + "). " +
-    "INT0/INT1 darbesi, Portlar sekmesindeki P3.2/P3.3 anahtarını 0 yapıp geri 1 yapmakla aynıdır.</div>";
+    "INT0/INT1 darbesi, Portlar sekmesindeki P3.2/P3.3 anahtarını 0 yapıp geri 1 yapmakla aynıdır.") + "</div>";
   $("tabIrqs").innerHTML = h;
 }
 
@@ -159,10 +162,10 @@ function onIrqClick(ev) {
   const c = app.cpu, s = IRQ_SOURCES.find(x => x.id === b.dataset.irq);
   if (s.itBit === null) {
     c.sfr[0x88] |= 1 << s.flagBit; c.changed["sfr" + 0x88] = true;
-    c.log.push("Elle tetikleme: " + s.id + " ← 1 (" + s.name + ")");
+    c.log.push(T("Manual trigger: ", "Elle tetikleme: ") + s.id + " ← 1 (" + s.name + ")");
   } else {
     const pin = s.id === "IE0" ? 2 : 3, edge = c.sfr[0x88] >> s.itBit & 1;
-    c.log.push("Elle tetikleme: " + s.name + (edge ? " pinine 1→0→1 darbesi" : " pini değiştirildi"));
+    c.log.push(T("Manual trigger: ", "Elle tetikleme: ") + s.name + (edge ? T(": 1→0→1 pulse on the pin", " pinine 1→0→1 darbesi") : T(": pin changed", " pini değiştirildi")));
     if (edge) { c.ext[0xB0] |= 1 << pin; samplePins(c); c.ext[0xB0] &= ~(1 << pin); samplePins(c); c.ext[0xB0] |= 1 << pin; samplePins(c); }
     else { c.ext[0xB0] ^= 1 << pin; samplePins(c); }
   }

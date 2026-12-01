@@ -5,6 +5,7 @@
   @description Ana uygulamadan (../index.html) bağımsızdır. Amaç, bir assembly satırının nasıl makine koduna
                dönüştüğünü ve işlemcinin bu kodu nasıl işlettiğini adım adım göstermektir.
                Dosyalar ve görevleri:
+                 js/i18n.js       dil seçimi (İngilizce / Türkçe), T("English", "Türkçe")
                  js/cpu.js        işlemcinin parçaları: flash, RAM, SFR, PC, IR
                  js/opcodes.js    opcode tablosu: opcode, uzunluk, işlemciye etki
                  js/assembler.js  derleme: kaynak kod → makine kodu
@@ -20,49 +21,51 @@
   @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
   @copyright   2026 Sercan Sebetçi
   @license     MIT
-  @version     1.3.0 (2026-12-01)
+  @version     1.4.0 (2026-12-01)
 -->
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>8051 Çekirdek Simülatörü</title>
+<title>8051 Core Simulator</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <div class="top">
-    <h1>8051 Çekirdek Simülatörü <small>derleme ve getir – çöz – yürüt, adım adım</small></h1>
+    <h1><span data-t="8051 Core Simulator|8051 Çekirdek Simülatörü"></span> <small data-t="compile, then fetch – decode – execute, step by step|derleme ve getir – çöz – yürüt, adım adım"></small></h1>
     <!-- === Süreler: simülasyon zamanı ve Çalıştır'dan beri geçen gerçek süre (autorun.js → renderClock) === -->
     <div id="simTime"></div>
+    <!-- === Dil seçimi (i18n.js → setLang): sayfa seçilen dilde yeniden yüklenir === -->
+    <div class="seg lang" title="Language / Dil"><button id="langEn">EN</button><button id="langTr">TR</button></div>
   </div>
   <!-- === Komut şeridi: bütün düğmeler aynı yükseklikte (style.css → --tileH).
        Aşama düğmelerinde üst satır aşamanın adı, alt satır o aşamayı yapan fonksiyon; dosya adı ipucundadır. === -->
   <div class="flow">
-    <div class="stage" id="stCompile"><button id="bCompile" title="assembler.js · assemble()"><b>1 · Derle</b><small>assemble()</small></button></div>
+    <div class="stage" id="stCompile"><button id="bCompile" title="assembler.js · assemble()"><b data-t="1 · Compile|1 · Derle"></b><small>assemble()</small></button></div>
     <span class="arrow">›</span>
-    <div class="stage" id="stLoad"><button id="bLoad" title="emulator.js · loadProgram()"><b>2 · Flash'a Yükle</b><small>loadProgram()</small></button></div>
+    <div class="stage" id="stLoad"><button id="bLoad" title="emulator.js · loadProgram()"><b data-t="2 · Load to Flash|2 · Flash'a Yükle"></b><small>loadProgram()</small></button></div>
     <span class="arrow">›</span>
     <div class="stage" id="stReset"><button id="bReset" title="emulator.js · resetCpu()"><b>3 · Reset</b><small>resetCpu()</small></button></div>
     <span class="arrow">›</span>
     <!-- Getir – Çöz – Yürüt döngüsü: çerçeve düzeni etkilemez (outline), etiketi çerçevenin üst kenarındadır -->
-    <div class="cycle" data-note="↻ her komut için tekrarlanır · emulator.js">
-      <div class="stage" id="stFetch"><button id="bFetch" title="emulator.js · fetch()"><b>4 · Getir</b><small>fetch()</small></button></div>
+    <div class="cycle" data-note="↻ repeated for every instruction · emulator.js|↻ her komut için tekrarlanır · emulator.js">
+      <div class="stage" id="stFetch"><button id="bFetch" title="emulator.js · fetch()"><b data-t="4 · Fetch|4 · Getir"></b><small>fetch()</small></button></div>
       <span class="arrow">›</span>
-      <div class="stage" id="stDecode"><button id="bDecode" title="emulator.js · decode()"><b>5 · Çöz</b><small>decode()</small></button></div>
+      <div class="stage" id="stDecode"><button id="bDecode" title="emulator.js · decode()"><b data-t="5 · Decode|5 · Çöz"></b><small>decode()</small></button></div>
       <span class="arrow">›</span>
-      <div class="stage" id="stExec"><button id="bExec" title="emulator.js · execute()"><b>6 · Yürüt</b><small>execute()</small></button></div>
+      <div class="stage" id="stExec"><button id="bExec" title="emulator.js · execute()"><b data-t="6 · Execute|6 · Yürüt"></b><small>execute()</small></button></div>
     </div>
-    <button id="bStep" class="tool" title="Getir + Çöz + Yürüt">Tam Adım ⏭</button>
-    <button id="bBack" class="tool" title="Bir önceki aşamaya dön">⏮ Geri</button>
+    <button id="bStep" class="tool" data-title="Fetch + Decode + Execute|Getir + Çöz + Yürüt" data-t="Full Step ⏭|Tam Adım ⏭"></button>
+    <button id="bBack" class="tool" data-title="Go back to the previous stage|Bir önceki aşamaya dön" data-t="⏮ Back|⏮ Geri"></button>
     <span class="sep"></span>
-    <button id="bResetAll" class="tool" title="Her şeyi başa döndürür: çalışma durur, derleme ve flash silinir, işlemci, pin girişleri, kesme noktaları ve geçen süre sıfırlanır. Kaynak kod korunur.">⟲ Başa Dön</button>
+    <button id="bResetAll" class="tool" data-title="Returns everything to the start: the run stops; compilation and flash are cleared; processor, pin inputs, breakpoints and elapsed time are reset. The source code is kept.|Her şeyi başa döndürür: çalışma durur, derleme ve flash silinir, işlemci, pin girişleri, kesme noktaları ve geçen süre sıfırlanır. Kaynak kod korunur." data-t="⟲ Start Over|⟲ Başa Dön"></button>
     <!-- === Çalıştırma modu: manuel (aşama aşama) ya da otomatik (zaman ölçeğinde) — autorun.js === -->
     <div class="runBar">
-      <div class="seg"><button id="modeMan">Manuel</button><button id="modeAuto">Otomatik</button></div>
-      <button id="bRun">▶ Çalıştır</button>
-      <select id="selScale" title="Zaman ölçeği: ekrandaki süre = simülasyon süresi × ölçek"></select>
+      <div class="seg"><button id="modeMan" data-t="Manual|Manuel"></button><button id="modeAuto" data-t="Auto|Otomatik"></button></div>
+      <button id="bRun"></button>
+      <select id="selScale" data-title="Time scale: time on screen = simulated time × scale|Zaman ölçeği: ekrandaki süre = simülasyon süresi × ölçek"></select>
     </div>
   </div>
 </header>
@@ -74,16 +77,16 @@
   <!-- === Sol: kaynak kod ve derleme listesi === -->
   <section class="col">
     <div class="panel pSrc">
-      <h2>Kaynak Kod <select id="selExample"><option value="">Örnek yükle…</option></select></h2>
+      <h2><span data-t="Source Code|Kaynak Kod"></span> <select id="selExample"><option value="" data-t="Load an example…|Örnek yükle…"></option></select></h2>
       <textarea id="src" spellcheck="false"></textarea>
       <div id="errors"></div>
     </div>
     <div class="panel pList">
-      <h2>Derleme Listesi <small>assembler'ın çıktısı · adrese tıkla: kesme noktası</small></h2>
+      <h2><span data-t="Listing|Derleme Listesi"></span> <small data-t="assembler output · click an address: breakpoint|assembler'ın çıktısı · adrese tıkla: kesme noktası"></small></h2>
       <div class="body"><table id="listing"></table><div id="symbols"></div></div>
     </div>
     <div class="panel pOsc">
-      <h2>Osilatör ve Zamanlama <small>kodun çalışma süresini belirleyenler</small></h2>
+      <h2><span data-t="Oscillator and Timing|Osilatör ve Zamanlama"></span> <small data-t="what sets the run time of the code|kodun çalışma süresini belirleyenler"></small></h2>
       <div class="body"><div id="osc"></div><div id="scopeWrap"><canvas id="scope"></canvas><div id="scopeInfo"></div></div></div>
     </div>
   </section>
@@ -91,16 +94,16 @@
   <!-- === Orta: dahili RAM, flash ve portlar === -->
   <section class="col">
     <div class="panel pRam">
-      <h2>Dahili RAM 00h–7Fh <small><span class="key rK">R0–R7</span> <span class="key spK">SP</span> <span class="key chK">değişen</span></small></h2>
+      <h2><span data-t="Internal RAM 00h–7Fh|Dahili RAM 00h–7Fh"></span> <small><span class="key rK">R0–R7</span> <span class="key spK">SP</span> <span class="key chK" data-t="changed|değişen"></span></small></h2>
       <div class="body"><table id="ram" class="mem"></table></div>
     </div>
     <div class="panel pFlash">
-      <h2>Flash (Program Belleği) <small><span class="key pcK">PC</span> sıradaki byte · <span class="key irK">IR</span> getirilen komut</small></h2>
+      <h2><span data-t="Flash (Program Memory)|Flash (Program Belleği)"></span> <small><span class="key pcK">PC</span> <span data-t="next byte|sıradaki byte"></span> · <span class="key irK">IR</span> <span data-t="fetched instruction|getirilen komut"></span></small></h2>
       <div class="body"><table id="flash" class="mem"></table></div>
     </div>
     <div class="panel pPorts">
-      <h2><span class="tabs"><button data-tab="ports">Portlar</button><button data-tab="timers">Timer'lar</button><button data-tab="irqs">Kesmeler</button></span>
-        <small>bit düzeyinde · mavi anahtar: pine 0/1</small></h2>
+      <h2><span class="tabs"><button data-tab="ports" data-t="Ports|Portlar"></button><button data-tab="timers" data-t="Timers|Timer'lar"></button><button data-tab="irqs" data-t="Interrupts|Kesmeler"></button></span>
+        <small data-t="bit level · blue switch: 0/1 to the pin|bit düzeyinde · mavi anahtar: pine 0/1"></small></h2>
       <div class="body" id="ports"></div>
       <div class="body" id="tabTimers" hidden></div>
       <div class="body" id="tabIrqs" hidden></div>
@@ -110,21 +113,22 @@
   <!-- === Sağ: register'lar, komut çözümü ve aşamanın açıklaması === -->
   <section class="col">
     <div class="panel pRegs">
-      <h2>Register'lar <small>SFR adresleriyle</small></h2>
+      <h2><span data-t="Registers|Register'lar"></span> <small data-t="with SFR addresses|SFR adresleriyle"></small></h2>
       <div class="body"><table id="regs"></table></div>
     </div>
     <div class="panel pDecode">
-      <h2>IR ve Komut Çözümü</h2>
+      <h2 data-t="IR and Instruction Decode|IR ve Komut Çözümü"></h2>
       <div class="body" id="decode"></div>
     </div>
     <div class="panel pLog">
-      <h2 id="logTitle">Bu Aşamada Ne Oldu?</h2>
+      <h2 id="logTitle"></h2>
       <div class="body"><ol id="log"></ol></div>
     </div>
   </section>
 </main>
 
-<!-- === Yükleme sırası: önce işlemci ve opcode tablosu, sonra onları kullanan assembler ve emülatör, en son ekran === -->
+<!-- === Yükleme sırası: önce dil, işlemci ve opcode tablosu, sonra onları kullanan assembler ve emülatör, en son ekran === -->
+<script src="js/i18n.js"></script>
 <script src="js/cpu.js"></script>
 <script src="js/clock.js"></script>
 <script src="js/opcodes.js"></script>

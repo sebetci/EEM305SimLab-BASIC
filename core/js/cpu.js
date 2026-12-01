@@ -23,7 +23,7 @@
  * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
  * @copyright   2026 Sercan Sebetçi
  * @license     MIT
- * @version     1.2.0 (2026-11-25)
+ * @version     1.4.0 (2026-12-01)
  */
 
 /**
@@ -124,11 +124,13 @@ function readDirect(c, a) {
   if (!isPort(a)) return c.sfr[a] ?? 0;
   const n = sfrName(a), latch = c.sfr[a];
   if (c.rmw) {
-    c.log.push(n + " LATCH'i okunur = " + bin8(latch) + " (oku-değiştir-yaz komutu pinleri değil latch'i okur)");
+    c.log.push(T(n + " LATCH is read = " + bin8(latch) + " (a read-modify-write instruction reads the latch, not the pins)",
+                 n + " LATCH'i okunur = " + bin8(latch) + " (oku-değiştir-yaz komutu pinleri değil latch'i okur)"));
     return latch;
   }
   const pin = pinLevel(c, a);
-  c.log.push(n + " PİNLERİ okunur: latch " + bin8(latch) + " AND dış giriş " + bin8(c.ext[a]) + " = " + bin8(pin) + " (" + hex2(pin) + "h)");
+  c.log.push(T(n + " PINS are read: latch " + bin8(latch) + " AND external input " + bin8(c.ext[a]) + " = " + bin8(pin) + " (" + hex2(pin) + "h)",
+               n + " PİNLERİ okunur: latch " + bin8(latch) + " AND dış giriş " + bin8(c.ext[a]) + " = " + bin8(pin) + " (" + hex2(pin) + "h)"));
   return pin;
 }
 
@@ -165,7 +167,7 @@ function writeDirect(c, a, v) {
  */
 function logBitChanges(c, title, name, old, neu) {
   const diff = (old ^ neu) & 0xFF;
-  if (!diff) { c.log.push(title + ": " + bin8(neu) + " (hiçbir bit değişmedi)"); return; }
+  if (!diff) { c.log.push(title + ": " + bin8(neu) + T(" (no bit changed)", " (hiçbir bit değişmedi)")); return; }
   const bits = [];
   for (let b = 7; b >= 0; b--) if (diff >> b & 1) bits.push(name + "." + b + ": " + (old >> b & 1) + "→" + (neu >> b & 1));
   c.log.push(title + ": " + bin8(old) + " → " + bin8(neu) + " · " + bits.join(", "));
@@ -204,7 +206,7 @@ function bitName(b) {
 function readBit(c, b) {
   const { addr, bit } = bitLocation(b);
   const v = (readDirect(c, addr) >> bit) & 1;
-  c.log.push(bitName(b) + " okunur = " + v);
+  c.log.push(bitName(b) + T(" is read = ", " okunur = ") + v);
   return v;
 }
 
@@ -257,7 +259,7 @@ function setFlag(c, bit, v) {
   if (old !== neu) {
     c.sfr[0xD0] = neu;
     c.changed["sfr" + 0xD0] = true;
-    c.log.push({ 7: "CY", 6: "AC", 2: "OV", 0: "P" }[bit] + " bayrağı ← " + (v ? 1 : 0));
+    c.log.push({ 7: "CY", 6: "AC", 2: "OV", 0: "P" }[bit] + T(" flag ← ", " bayrağı ← ") + (v ? 1 : 0));
   }
 }
 

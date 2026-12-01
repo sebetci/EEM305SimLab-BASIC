@@ -22,7 +22,7 @@
  * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
  * @copyright   2026 Sercan Sebetçi
  * @license     MIT
- * @version     1.3.0 (2026-12-01)
+ * @version     1.4.0 (2026-12-01)
  */
 
 /** Grafik penceresinin ekran süresi (ms). @type {number} */
@@ -136,7 +136,7 @@ function pinPeriod(p, bit) {
 
 /** Frekansı okunur metne çevirir. @param {number} hz @returns {string} */
 function fmtHz(hz) {
-  const f = (v, d) => v.toLocaleString("tr-TR", { maximumFractionDigits: d });
+  const f = (v, d) => v.toLocaleString(LOCALE, { maximumFractionDigits: d });
   if (hz >= 1e6) return f(hz / 1e6, 4) + " MHz";
   if (hz >= 1e3) return f(hz / 1e3, 3) + " kHz";
   return f(hz, 2) + " Hz";
@@ -166,23 +166,23 @@ function drawScope() {
   for (let k = 0; k <= 4; k++) {
     const x = LBL + k * plotW / 4;
     g.strokeStyle = "#e2e8f0"; g.beginPath(); g.moveTo(x + .5, TOP - 2); g.lineTo(x + .5, H - 2); g.stroke();
-    g.fillStyle = "#64748b"; g.fillText(k === 4 ? "şimdi" : "−" + fmtTime(win * (4 - k) / 4), Math.min(x, W - 22), 11);
+    g.fillStyle = "#64748b"; g.fillText(k === 4 ? T("now", "şimdi") : "−" + fmtTime(win * (4 - k) / 4), Math.min(x, W - 22), 11);
   }
 
   // Satır etiketleri
   const label = (r, text, color) => { g.fillStyle = color; g.font = "600 11px 'Segoe UI', Arial, sans-serif"; g.textAlign = "left"; g.fillText(text, 4, yLo(r) - 2); };
 
   /** Periyodik işaret: [kT + a, kT + b) aralıklarında 1. Çizilemeyecek kadar sıksa bant. */
-  const periodic = (r, T, a, b, color, bandText) => {
-    if (plotW * T / win < 3) {
+  const periodic = (r, P, a, b, color, bandText) => {
+    if (plotW * P / win < 3) {
       g.fillStyle = color + "22"; g.fillRect(LBL, yHi(r), plotW, yLo(r) - yHi(r));
       g.fillStyle = color; g.font = "10px Consolas, monospace"; g.textAlign = "left"; g.fillText(bandText, LBL + 6, yLo(r) - 4);
       return;
     }
     g.strokeStyle = color; g.lineWidth = 1.5; g.beginPath();
     let y = yLo(r); g.moveTo(LBL, y);
-    for (let k = Math.floor(tStart / T); k * T < tNow; k++) {
-      [[k * T + a, yHi(r)], [k * T + b, yLo(r)]].forEach(([t, ny]) => {
+    for (let k = Math.floor(tStart / P); k * P < tNow; k++) {
+      [[k * P + a, yHi(r)], [k * P + b, yLo(r)]].forEach(([t, ny]) => {
         if (t < tStart || t > tNow) return;
         const x = X(t); g.lineTo(x, y); g.lineTo(x, ny); y = ny;
       });
@@ -191,22 +191,22 @@ function drawScope() {
   };
 
   // XTAL1: kristal kare dalgası (giriş)
-  const T = clockPeriodUs();
+  const Tc = clockPeriodUs();
   label(0, "XTAL1", "#1d4ed8");
-  periodic(0, T, 0, T / 2, "#1d4ed8", clock.mhz.toLocaleString("tr-TR") + " MHz kare dalga · periyot " + fmtTime(T) + " (bu ölçekte tek tek çizilemez)");
+  periodic(0, Tc, 0, Tc / 2, "#1d4ed8", clock.mhz.toLocaleString(LOCALE) + T(" MHz square wave · period ", " MHz kare dalga · periyot ") + fmtTime(Tc) + T(" (too fast to draw at this scale)", " (bu ölçekte tek tek çizilemez)"));
 
   // ALE (çıkış)
   label(1, "ALE", "#c2410c");
   if (core().clocksPerCycle === 12) {
-    periodic(1, 6 * T, T, 3 * T, "#c2410c", "f/6 = " + fmtHz(clock.mhz * 1e6 / 6) + " darbe dizisi (bu ölçekte tek tek çizilemez)");
+    periodic(1, 6 * Tc, Tc, 3 * Tc, "#c2410c", "f/6 = " + fmtHz(clock.mhz * 1e6 / 6) + T(" pulse train (too fast to draw at this scale)", " darbe dizisi (bu ölçekte tek tek çizilemez)"));
   } else {
     const segs = trace.segs.filter(s => s.t1 > tStart);
-    if (segs.length > plotW / 2) periodic(1, 1e-9, 0, 0, "#c2410c", "her komutun başında T/2'lik darbe · " + segs.length + " komut (bu ölçekte tek tek çizilemez)");
+    if (segs.length > plotW / 2) periodic(1, 1e-9, 0, 0, "#c2410c", T("a T/2 pulse at every instruction start · " + segs.length + " instructions (too fast to draw at this scale)", "her komutun başında T/2'lik darbe · " + segs.length + " komut (bu ölçekte tek tek çizilemez)"));
     else {
       g.strokeStyle = "#c2410c"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(LBL, yLo(1));
       segs.forEach(s => {
         if (s.t0 < tStart) return;
-        const x0 = X(s.t0), x1 = Math.max(x0 + 1.5, X(s.t0 + T / 2));
+        const x0 = X(s.t0), x1 = Math.max(x0 + 1.5, X(s.t0 + Tc / 2));
         g.lineTo(x0, yLo(1)); g.lineTo(x0, yHi(1)); g.lineTo(x1, yHi(1)); g.lineTo(x1, yLo(1));
       });
       g.lineTo(X(tNow), yLo(1)); g.stroke();
@@ -228,15 +228,15 @@ function drawScope() {
     }
     g.lineTo(X(tNow), y); g.stroke();
     const pp = pinPeriod(pin.p, pin.bit);
-    if (pp) info.push("<b>" + pin.name + "</b>: f = " + fmtHz(1e6 / pp.period) + " · periyot " + fmtTime(pp.period) + " · görev oranı %" + (pp.duty * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 }));
+    if (pp) info.push("<b>" + pin.name + "</b>: f = " + fmtHz(1e6 / pp.period) + T(" · period ", " · periyot ") + fmtTime(pp.period) + T(" · duty ", " · görev oranı ") + "%" + (pp.duty * 100).toLocaleString(LOCALE, { maximumFractionDigits: 1 }));
   });
 
   // "Şimdi" çizgisi
   g.strokeStyle = "#7c3aed"; g.lineWidth = 1; g.beginPath(); g.moveTo(LBL + plotW + .5, TOP - 2); g.lineTo(LBL + plotW + .5, H - 2); g.stroke();
 
-  const html = "Pencere: son " + fmtTime(win) + " simülasyon zamanı" + (auto.scale > 0 ? " (= " + SCOPE_REAL_MS / 1000 + " s ekran süresi)" : "") +
-    (pins.length ? "" : " · program hiçbir port pinini kullanmıyor") +
-    (info.length ? '<div class="pwm">Periyodik pinler (yazılımla PWM / kare dalga): ' + info.join(" · ") + "</div>" : "");
+  const html = T("Window: last " + fmtTime(win) + " of simulated time", "Pencere: son " + fmtTime(win) + " simülasyon zamanı") + (auto.scale > 0 ? " (= " + SCOPE_REAL_MS / 1000 + T(" s on screen)", " s ekran süresi)") : "") +
+    (pins.length ? "" : T(" · the program uses no port pin", " · program hiçbir port pinini kullanmıyor")) +
+    (info.length ? '<div class="pwm">' + T("Periodic pins (software PWM / square wave): ", "Periyodik pinler (yazılımla PWM / kare dalga): ") + info.join(" · ") + "</div>" : "");
   if ($("scopeInfo").innerHTML !== html) $("scopeInfo").innerHTML = html;
 }
 

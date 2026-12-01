@@ -23,7 +23,7 @@
  * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
  * @copyright   2026 Sercan Sebetçi
  * @license     MIT
- * @version     1.2.0 (2026-11-25)
+ * @version     1.4.0 (2026-12-01)
  */
 
 /**
@@ -34,9 +34,9 @@
  */
 const IRQ_SOURCES = [
   { id: "IE0", name: "INT0 (P3.2)", flagBit: 1, en: 0, pri: 0, vec: 0x03, itBit: 0 },
-  { id: "TF0", name: "Timer 0 taşması", flagBit: 5, en: 1, pri: 1, vec: 0x0B, itBit: null },
+  { id: "TF0", name: T("Timer 0 overflow", "Timer 0 taşması"), flagBit: 5, en: 1, pri: 1, vec: 0x0B, itBit: null },
   { id: "IE1", name: "INT1 (P3.3)", flagBit: 3, en: 2, pri: 2, vec: 0x13, itBit: 2 },
-  { id: "TF1", name: "Timer 1 taşması", flagBit: 7, en: 3, pri: 3, vec: 0x1B, itBit: null }
+  { id: "TF1", name: T("Timer 1 overflow", "Timer 1 taşması"), flagBit: 7, en: 3, pri: 3, vec: 0x1B, itBit: null }
 ];
 
 /**
@@ -71,21 +71,23 @@ function pendingIrq(c) {
  */
 function enterIrq(c, s) {
   const level = irqState(c, s).high;
-  c.log.push("Kesme kabul edildi: " + s.id + " · " + s.name + " (öncelik " + (level ? "yüksek" : "düşük") + ")");
-  c.log.push("Donanım bir LCALL yapar: dönüş adresi PC = " + hex4(c.pc) + "h stack'e yazılır");
+  c.log.push(T("Interrupt accepted: " + s.id + " · " + s.name + " (" + (level ? "high" : "low") + " priority)",
+               "Kesme kabul edildi: " + s.id + " · " + s.name + " (öncelik " + (level ? "yüksek" : "düşük") + ")"));
+  c.log.push(T("The hardware performs an LCALL: return address PC = " + hex4(c.pc) + "h is written to the stack",
+               "Donanım bir LCALL yapar: dönüş adresi PC = " + hex4(c.pc) + "h stack'e yazılır"));
   push(c, c.pc & 0xFF);
   push(c, c.pc >> 8);
   jumpTo(c, s.vec);
   if (s.itBit === null || (c.sfr[0x88] >> s.itBit & 1)) {
     c.sfr[0x88] &= ~(1 << s.flagBit);
     c.changed["sfr" + 0x88] = true;
-    c.log.push(s.id + " ← 0 (donanım siler)");
-  } else c.log.push(s.id + " seviye tetiklemeli: pin 0 kaldıkça bayrak 1 kalır");
+    c.log.push(s.id + T(" ← 0 (cleared by hardware)", " ← 0 (donanım siler)"));
+  } else c.log.push(s.id + T(" level-triggered: the flag stays 1 while the pin is 0", " seviye tetiklemeli: pin 0 kaldıkça bayrak 1 kalır"));
   c.isr.push(level);
   const n = core().irqCycles;
   c.cycles += n;
   c.timeUs += n * cycleUs();
   c.changed.cycles = true;
-  c.log.push("Süre: " + n + " cycle (" + cycleTime(n) + ") · Cycle sayacı → " + c.cycles);
+  c.log.push(T("Duration: ", "Süre: ") + n + " cycle (" + cycleTime(n) + T(") · cycle counter → ", ") · Cycle sayacı → ") + c.cycles);
   tickTimers(c, n);
 }

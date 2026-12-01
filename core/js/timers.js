@@ -22,7 +22,7 @@
  * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
  * @copyright   2026 Sercan Sebetçi
  * @license     MIT
- * @version     1.2.0 (2026-11-25)
+ * @version     1.4.0 (2026-12-01)
  */
 
 /**
@@ -38,7 +38,7 @@ const TIMERS = [
 ];
 
 /** Timer modlarının kısa açıklaması. @type {string[]} */
-const TIMER_MODE_TEXT = ["13 bit", "16 bit", "8 bit otomatik yükleme", "ikiye bölünmüş (Timer 0)"];
+const TIMER_MODE_TEXT = ["13 bit", "16 bit", T("8 bit auto-reload", "8 bit otomatik yükleme"), T("split (Timer 0)", "ikiye bölünmüş (Timer 0)")];
 
 /**
  * Bir timer'ın TMOD ayarı.
@@ -92,24 +92,24 @@ function countTimer(c, k, n, src) {
   for (let i = 0; i < n; i++) {
     if (mode === 0) {
       let v = ((th << 5) | (tl & 0x1F)) + 1;
-      if (v > 0x1FFF) { v = 0; setTconFlag(c, t.tf, "Timer " + k + " taştı (13 bit 1FFFh → 0000h): TF" + k + " ← 1"); }
+      if (v > 0x1FFF) { v = 0; setTconFlag(c, t.tf, "Timer " + k + T(" overflowed", " taştı") + " (13 bit 1FFFh → 0000h): TF" + k + " ← 1"); }
       th = v >> 5; tl = (tl & 0xE0) | (v & 0x1F);
     } else if (mode === 1) {
       let v = ((th << 8) | tl) + 1;
-      if (v > 0xFFFF) { v = 0; setTconFlag(c, t.tf, "Timer " + k + " taştı (FFFFh → 0000h): TF" + k + " ← 1"); }
+      if (v > 0xFFFF) { v = 0; setTconFlag(c, t.tf, "Timer " + k + T(" overflowed", " taştı") + " (FFFFh → 0000h): TF" + k + " ← 1"); }
       th = v >> 8; tl = v & 0xFF;
     } else if (mode === 2) {
       tl++;
-      if (tl > 0xFF) { tl = th; setTconFlag(c, t.tf, "Timer " + k + " taştı: TL" + k + " ← TH" + k + " = " + hex2(th) + "h (otomatik yükleme), TF" + k + " ← 1"); }
+      if (tl > 0xFF) { tl = th; setTconFlag(c, t.tf, "Timer " + k + T(" overflowed", " taştı") + ": TL" + k + " ← TH" + k + " = " + hex2(th) + T("h (auto-reload), TF", "h (otomatik yükleme), TF") + k + " ← 1"); }
     } else {   // mod 3, yalnızca Timer 0'ın TL0 bölümü (TH0 ayrı sayılır)
       tl++;
-      if (tl > 0xFF) { tl = 0; setTconFlag(c, 5, "TL0 taştı (mod 3): TF0 ← 1"); }
+      if (tl > 0xFF) { tl = 0; setTconFlag(c, 5, T("TL0 overflowed (mode 3): TF0 ← 1", "TL0 taştı (mod 3): TF0 ← 1")); }
     }
   }
   c.sfr[t.tl] = tl & 0xFF; c.sfr[t.th] = th & 0xFF;
   c.changed["sfr" + t.tl] = c.changed["sfr" + t.tl] || before.slice(2) !== hex2(tl);
   c.changed["sfr" + t.th] = c.changed["sfr" + t.th] || before.slice(0, 2) !== hex2(th);
-  c.log.push("Timer " + k + " (mod " + mode + ", " + TIMER_MODE_TEXT[mode] + "): TH" + k + ":TL" + k + " " + before + "h → " + hex2(th) + hex2(tl) + "h (" + src + ")");
+  c.log.push("Timer " + k + T(" (mode ", " (mod ") + mode + ", " + TIMER_MODE_TEXT[mode] + "): TH" + k + ":TL" + k + " " + before + "h → " + hex2(th) + hex2(tl) + "h (" + src + ")");
 }
 
 /**
@@ -126,8 +126,8 @@ function tickTimers(c, cycles) {
   // Mod 3: TH0, TR1 ile kontrol edilen ayrı bir 8 bit timer'dır ve TF1'i kurar
   if (timerConfig(c, 0).mode === 3 && (c.sfr[0x88] >> 6 & 1)) {
     let th = c.sfr[0x8C] + cycles;
-    if (th > 0xFF) { th &= 0xFF; setTconFlag(c, 7, "TH0 taştı (mod 3, TR1 ile çalışır): TF1 ← 1"); }
-    c.log.push("TH0 (mod 3): " + hex2(c.sfr[0x8C]) + "h → " + hex2(th) + "h (+" + cycles + " cycle)");
+    if (th > 0xFF) { th &= 0xFF; setTconFlag(c, 7, T("TH0 overflowed (mode 3, runs with TR1): TF1 ← 1", "TH0 taştı (mod 3, TR1 ile çalışır): TF1 ← 1")); }
+    c.log.push(T("TH0 (mode 3): ", "TH0 (mod 3): ") + hex2(c.sfr[0x8C]) + "h → " + hex2(th) + "h (+" + cycles + " cycle)");
     c.sfr[0x8C] = th; c.changed["sfr" + 0x8C] = true;
   }
 }
@@ -145,17 +145,17 @@ function samplePins(c) {
   // Dış kesmeler: INT0 = P3.2 (IT0 = TCON.0, IE0 = TCON.1), INT1 = P3.3 (IT1 = TCON.2, IE1 = TCON.3)
   [[2, 0, 1, "INT0", "IE0"], [3, 2, 3, "INT1", "IE1"]].forEach(([pin, itBit, ieBit, nm, flag]) => {
     const edge = c.sfr[0x88] >> itBit & 1, low = !(now >> pin & 1), cur = c.sfr[0x88] >> ieBit & 1;
-    if (edge && fell(pin)) setTconFlag(c, ieBit, nm + " (P3." + pin + ") pininde 1→0 kenarı: " + flag + " ← 1");
+    if (edge && fell(pin)) setTconFlag(c, ieBit, nm + " (P3." + pin + T(") 1→0 edge on the pin: ", ") pininde 1→0 kenarı: ") + flag + " ← 1");
     else if (!edge && low !== !!cur) {
       c.sfr[0x88] = low ? c.sfr[0x88] | (1 << ieBit) : c.sfr[0x88] & ~(1 << ieBit);
       c.changed["sfr" + 0x88] = true;
-      c.log.push(nm + " (P3." + pin + ") seviye tetiklemeli: pin " + (low ? 0 : 1) + " → " + flag + " ← " + (low ? 1 : 0));
+      c.log.push(nm + " (P3." + pin + T(") level-triggered: pin ", ") seviye tetiklemeli: pin ") + (low ? 0 : 1) + " → " + flag + " ← " + (low ? 1 : 0));
     }
   });
   // Sayaç modu: T0 = P3.4, T1 = P3.5 pinlerindeki her 1→0 geçişi bir sayım
   [0, 1].forEach(k => {
     const cfg = timerConfig(c, k);
-    if (cfg.ct && timerRuns(c, k) && fell(TIMERS[k].countPin)) countTimer(c, k, 1, "T" + k + " (P3." + TIMERS[k].countPin + ") pininde 1→0: +1 sayım");
+    if (cfg.ct && timerRuns(c, k) && fell(TIMERS[k].countPin)) countTimer(c, k, 1, "T" + k + " (P3." + TIMERS[k].countPin + T(") 1→0 on the pin: +1 count", ") pininde 1→0: +1 sayım"));
   });
   c.p3Prev = now;
 }

@@ -21,7 +21,7 @@
  * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
  * @copyright   2026 Sercan Sebetçi
  * @license     MIT
- * @version     1.1.0 (2026-11-25)
+ * @version     1.4.0 (2026-12-01)
  */
 
 /**

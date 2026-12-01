@@ -24,7 +24,7 @@
  * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
  * @copyright   2026 Sercan Sebetçi
  * @license     MIT
- * @version     1.3.0 (2026-12-01)
+ * @version     1.4.0 (2026-12-01)
  */
 
 /**
@@ -117,7 +117,7 @@ function autoTick() {
   const stepMs = nextWorkMs();
   if (stepMs >= 450) {
     // Yavaş: aşamaları tek tek göster (her biri komut süresinin üçte biri)
-    if (atBreakpoint()) return autoStop("Kesme noktası: " + hex4(app.cpu.pc) + "h. Otomatik çalıştırma durdu.");
+    if (atBreakpoint()) return autoStop(T("Breakpoint: ", "Kesme noktası: ") + hex4(app.cpu.pc) + T("h. Automatic run stopped.", "h. Otomatik çalıştırma durdu."));
     const irq = app.phase === "fetch" && pendingIrq(app.cpu);
     stageQuiet(); auto.firstStep = false;
     render();
@@ -129,7 +129,7 @@ function autoTick() {
   // Hızlı: bu karede sığan kadar komutu art arda çalıştır
   let guard = 0;
   while (auto.debtMs > 0 && guard++ < 20000 && canRun()) {
-    if (atBreakpoint()) return autoStop("Kesme noktası: " + hex4(app.cpu.pc) + "h. Otomatik çalıştırma durdu.");
+    if (atBreakpoint()) return autoStop(T("Breakpoint: ", "Kesme noktası: ") + hex4(app.cpu.pc) + T("h. Automatic run stopped.", "h. Otomatik çalıştırma durdu."));
     auto.debtMs -= nextWorkMs();
     do { stageQuiet(); } while (app.phase !== "fetch" && canRun());
     auto.firstStep = false;
@@ -152,7 +152,7 @@ function resetRunClock() {
  */
 function fmtClock(ms) {
   const t = Math.floor(ms / 100), m = Math.floor(t / 600), sec = (t % 600) / 10;
-  return m + ":" + (sec < 10 ? "0" : "") + sec.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return m + ":" + (sec < 10 ? "0" : "") + sec.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 /** Üst satırdaki süreleri yazar: simülasyon zamanı ve "Çalıştır"dan beri geçen gerçek süre. @returns {void} */
@@ -160,11 +160,11 @@ function renderClock() {
   const c = app.cpu, auto_ = app.mode === "auto";
   const realMs = auto.runMs + (auto.active ? performance.now() - auto.segStart : 0);
   const simUs = auto.runSimUs + (auto.active ? c.timeUs - auto.segSimUs : 0);
-  let h = '<span title="Reset\'ten beri geçen simülasyon zamanı">Simülasyon zamanı <b>' + fmtTime(c.timeUs) + "</b> · " + c.cycles + " cycle</span>";
+  let h = '<span title="' + T("Simulated time since reset", "Reset'ten beri geçen simülasyon zamanı") + '">' + T("Simulated time ", "Simülasyon zamanı ") + "<b>" + fmtTime(c.timeUs) + "</b> · " + c.cycles + " cycle</span>";
   if (auto_) {
-    h += '<span class="realT' + (auto.active ? " on" : "") + '" title="Çalıştır\'a basıldığından beri geçen gerçek süre (duraklatılan aralıklar sayılmaz); Reset ile sıfırlanır">' +
-      (auto.active ? "●" : "⏸") + " Çalıştır'dan beri: gerçek <b>" + fmtClock(realMs) + "</b> · simülasyon <b>" + fmtTime(simUs) + "</b></span>";
-    if (canRun()) h += "<span>sıradaki komut ekranda " + fmtTime(nextWorkMs() * 1000) + "</span>";
+    h += '<span class="realT' + (auto.active ? " on" : "") + '" title="' + T("Real time since Run was pressed (pauses excluded); cleared by Reset", "Çalıştır'a basıldığından beri geçen gerçek süre (duraklatılan aralıklar sayılmaz); Reset ile sıfırlanır") + '">' +
+      (auto.active ? "●" : "⏸") + T(" Since Run: real ", " Çalıştır'dan beri: gerçek ") + "<b>" + fmtClock(realMs) + "</b> · " + T("simulated ", "simülasyon ") + "<b>" + fmtTime(simUs) + "</b></span>";
+    if (canRun()) h += "<span>" + T("next instruction on screen ", "sıradaki komut ekranda ") + fmtTime(nextWorkMs() * 1000) + "</span>";
   }
   $("simTime").innerHTML = h;
 }
@@ -174,7 +174,7 @@ function renderRun() {
   const auto_ = app.mode === "auto";
   $("modeMan").classList.toggle("on", !auto_); $("modeAuto").classList.toggle("on", auto_);
   $("bRun").hidden = !auto_; $("selScale").hidden = !auto_;
-  $("bRun").textContent = auto.active ? "⏸ Duraklat" : "▶ Çalıştır";
+  $("bRun").textContent = auto.active ? T("⏸ Pause", "⏸ Duraklat") : T("▶ Run", "▶ Çalıştır");
   $("bRun").disabled = false;
   document.body.classList.toggle("running", auto.active);
   document.body.classList.toggle("autoMode", auto_);
@@ -187,7 +187,7 @@ function renderRun() {
  * @returns {void}
  */
 function setMode(m) {
-  if (m === "manual" && auto.active) autoStop("Manuel moda geçildi.");
+  if (m === "manual" && auto.active) autoStop(T("Switched to manual mode.", "Manuel moda geçildi."));
   app.mode = m;
   try { localStorage.setItem("eem305basic.mode", m); } catch (e) {}
   render();

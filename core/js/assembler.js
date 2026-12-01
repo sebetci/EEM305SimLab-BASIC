@@ -20,7 +20,7 @@
  * @author      Sercan Sebetçi <sercan.sebetci@ogr.sakarya.edu.tr>
  * @copyright   2026 Sercan Sebetçi
  * @license     MIT
- * @version     1.2.0 (2026-11-25)
+ * @version     1.4.0 (2026-12-01)
  */
 
 /**
@@ -119,7 +119,7 @@ function findFormat(mn, ops) {
  */
 function evaluate(e, sym, pc, strict) {
   const parts = e.replace(/\s+/g, "").match(/[+-]?[^+-]+/g) || [];
-  if (!parts.length) throw "Değer eksik";
+  if (!parts.length) throw T("Missing value", "Değer eksik");
   let total = 0;
   for (let p of parts) {
     let sign = 1;
@@ -135,7 +135,7 @@ function evaluate(e, sym, pc, strict) {
     else if (U in sym) v = sym[U];
     else if (U in SFR_ADDR) v = SFR_ADDR[U];
     else if (!strict && /^[A-Z_]\w*$/.test(U)) v = 0;  // 1. geçişte henüz bilinmeyen etiket
-    else throw "Tanımsız sembol ya da geçersiz sayı: " + p;
+    else throw T("Undefined symbol or invalid number: ", "Tanımsız sembol ya da geçersiz sayı: ") + p;
     total += sign * v;
   }
   return total;
@@ -159,19 +159,22 @@ function evaluateBit(e, sym, pc, strict) {
   if (!m) {
     const U = e.trim().toUpperCase();
     if (U in BIT_ADDR) return BIT_ADDR[U];   // TR0, TF0, EA, CY …
-    if (U in SFR_ADDR || U === "A") throw "Bit operandı bekleniyor: " + e + " bir byte'tır; bitini yazın (ör. " + (U === "A" ? "ACC" : U) + ".0)";
+    if (U in SFR_ADDR || U === "A") throw T("Bit operand expected: " + e + " is a byte; write one of its bits (e.g. ", "Bit operandı bekleniyor: " + e + " bir byte'tır; bitini yazın (ör. ") + (U === "A" ? "ACC" : U) + ".0)";
     const v = evaluate(e, sym, pc, strict);
-    if (strict && (v < 0 || v > 255)) throw "Bit adresi 00h–FFh aralığında olmalı: " + e;
+    if (strict && (v < 0 || v > 255)) throw T("Bit address must be in 00h–FFh: ", "Bit adresi 00h–FFh aralığında olmalı: ") + e;
     return v & 0xFF;
   }
   const base = m[1].toUpperCase() === "A" ? SFR_ADDR.ACC : evaluate(m[1], sym, pc, strict), bit = +m[2];
   if (base >= 0x20 && base <= 0x2F) return (base - 0x20) * 8 + bit;
   if (base >= 0x80 && base <= 0xFF && base % 8 === 0) return base + bit;
-  if (strict) throw m[1] + " bit adreslenebilir değil (RAM 20h–2Fh ya da adresi 8'e bölünebilen SFR olmalı)";
+  if (strict) throw m[1] + T(" is not bit-addressable (must be RAM 20h–2Fh or an SFR whose address is divisible by 8)", " bit adreslenebilir değil (RAM 20h–2Fh ya da adresi 8'e bölünebilen SFR olmalı)");
   return 0;
 }
 
 // === 3. Assembler ===
+
+/** "Aynı etiket" hata metninin başı (1. geçişte yakalanıp listelenir). @type {string} */
+const DUP_LABEL = T("Label defined twice: ", "Aynı etiket iki kez tanımlanmış: ");
 
 /**
  * Kaynak kodu derler.
@@ -192,7 +195,7 @@ function assemble(src) {
         // Etiket: o anki adres sembol tablosuna yazılır
         if (L.label) {
           const key = L.label.toUpperCase();
-          if (pass === 1 && key in symbols) throw "Aynı etiket iki kez tanımlanmış: " + L.label;
+          if (pass === 1 && key in symbols) throw DUP_LABEL + L.label;
           symbols[key] = pc;
           row.addr = pc;
         }
@@ -200,7 +203,7 @@ function assemble(src) {
         if (L.mn === "END") break;
         if (L.mn === "ORG") {   // ORG: sonraki komutların yerleşeceği adresi değiştirir
           pc = evaluate(L.ops.join(","), symbols, pc, true) & 0xFFFF;
-          row.notes.push("Adres sayacı ← " + hex4(pc) + "h");
+          row.notes.push(T("Location counter ← ", "Adres sayacı ← ") + hex4(pc) + "h");
           listing.push(row); continue;
         }
 
@@ -208,8 +211,8 @@ function assemble(src) {
         const ops = L.ops.map(classifyOperand);
         const fmt = findFormat(L.mn, ops);
         if (!fmt) {
-          if (!OPCODE_TABLE.some(e => e && e.mn === L.mn)) throw "Bu uygulamada desteklenmeyen komut: " + L.mn;
-          throw L.mn + " için bu operandlar desteklenmiyor";
+          if (!OPCODE_TABLE.some(e => e && e.mn === L.mn)) throw T("Instruction not supported in this tool: ", "Bu uygulamada desteklenmeyen komut: ") + L.mn;
+          throw T("These operands are not supported for ", "") + L.mn + T("", " için bu operandlar desteklenmiyor");
         }
         row.addr = pc;
 
@@ -219,7 +222,7 @@ function assemble(src) {
         const entry = OPCODE_TABLE[fmt.opcode + (reg || 0)];
         row.entry = entry;
         row.bytes = [entry.opcode];
-        row.notes.push("Biçim " + entry.fmt + " → opcode " + (reg !== undefined ? hex2(fmt.opcode) + "h + " + reg + " = " : "") + hex2(entry.opcode) + "h");
+        row.notes.push(T("Format ", "Biçim ") + entry.fmt + " → opcode " + (reg !== undefined ? hex2(fmt.opcode) + "h + " + reg + " = " : "") + hex2(entry.opcode) + "h");
 
         // Operand byte'ları, biçimdeki sırayla eklenir
         const next = pc + entry.len;   // sıradaki komutun adresi (bağıl atlamalar buna göre hesaplanır)
@@ -227,23 +230,23 @@ function assemble(src) {
           const op = ops[i];
           if (kind === "#data") {
             const v = evaluate(op.expr, symbols, pc, pass === 2);
-            if (pass === 2 && (v < -128 || v > 255)) throw "8 bit sabit aralık dışında: " + op.expr;
+            if (pass === 2 && (v < -128 || v > 255)) throw T("8-bit constant out of range: ", "8 bit sabit aralık dışında: ") + op.expr;
             row.bytes.push(v & 0xFF); row.notes.push("#data = " + hex2(v) + "h");
           } else if (kind === "#data16") {
             const v = evaluate(op.expr, symbols, pc, pass === 2) & 0xFFFF;
-            row.bytes.push(v >> 8, v & 0xFF); row.notes.push("#data16 = " + hex4(v) + "h → önce yüksek byte " + hex2(v >> 8) + "h, sonra düşük byte " + hex2(v) + "h");
+            row.bytes.push(v >> 8, v & 0xFF); row.notes.push("#data16 = " + hex4(v) + T("h → high byte first ", "h → önce yüksek byte ") + hex2(v >> 8) + T("h, then low byte ", "h, sonra düşük byte ") + hex2(v) + "h");
           } else if (kind === "dir") {
             const v = evaluate(op.expr, symbols, pc, pass === 2);
-            if (pass === 2 && (v < 0 || v > 255)) throw "Doğrudan adres 00h–FFh aralığında olmalı: " + op.expr;
+            if (pass === 2 && (v < 0 || v > 255)) throw T("Direct address must be in 00h–FFh: ", "Doğrudan adres 00h–FFh aralığında olmalı: ") + op.expr;
             row.bytes.push(v & 0xFF); row.notes.push("dir = " + hex2(v) + "h" + (v >= 0x80 ? " (" + sfrName(v) + ")" : " (RAM)"));
           } else if (kind === "bit") {
             const v = evaluateBit(op.expr, symbols, pc, pass === 2);
-            row.bytes.push(v); row.notes.push("bit = " + bitName(v) + " → bit adresi " + hex2(v) + "h");
+            row.bytes.push(v); row.notes.push("bit = " + bitName(v) + T(" → bit address ", " → bit adresi ") + hex2(v) + "h");
           } else if (kind === "rel") {
             const target = evaluate(op.expr, symbols, pc, pass === 2), off = target - next;
-            if (pass === 2 && (off < -128 || off > 127)) throw "Atlama hedefi çok uzak (−128…+127 byte): " + op.expr;
+            if (pass === 2 && (off < -128 || off > 127)) throw T("Jump target too far (−128…+127 bytes): ", "Atlama hedefi çok uzak (−128…+127 byte): ") + op.expr;
             row.bytes.push(off & 0xFF);
-            row.notes.push("rel = hedef − sıradaki adres = " + hex4(target) + "h − " + hex4(next) + "h = " + off + " → " + hex2(off) + "h");
+            row.notes.push(T("rel = target − next address = ", "rel = hedef − sıradaki adres = ") + hex4(target) + "h − " + hex4(next) + "h = " + off + " → " + hex2(off) + "h");
           } else if (kind === "addr16") {
             const v = evaluate(op.expr, symbols, pc, pass === 2) & 0xFFFF;
             row.bytes.push(v >> 8, v & 0xFF); row.notes.push("addr16 = " + hex4(v) + "h → " + hex2(v >> 8) + "h " + hex2(v) + "h");
@@ -253,10 +256,10 @@ function assemble(src) {
         pc = next;   // adres sayacı komut uzunluğu kadar ilerler
       } catch (msg) {
         if (pass === 2 && !errors.some(e => e.line === k + 1)) errors.push({ line: k + 1, msg: String(msg) });
-        if (pass === 1 && String(msg).startsWith("Aynı etiket")) errors.push({ line: k + 1, msg: String(msg) });
+        if (pass === 1 && String(msg).startsWith(DUP_LABEL)) errors.push({ line: k + 1, msg: String(msg) });
       }
     }
   }
-  if (!errors.length && !listing.some(r => r.bytes.length)) errors.push({ line: 1, msg: "Hiç komut yok." });
+  if (!errors.length && !listing.some(r => r.bytes.length)) errors.push({ line: 1, msg: T("No instructions.", "Hiç komut yok.") });
   return { ok: errors.length === 0, errors, listing, symbols };
 }
